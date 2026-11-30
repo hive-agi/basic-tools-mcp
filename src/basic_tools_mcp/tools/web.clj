@@ -28,14 +28,21 @@
 
 (defn handle-web-search
   "Search via the configured IWebSearcher.
-   Default backend (NullWebSearcher) returns guidance to install a real provider."
-  [{:keys [query max_results allowed_domains blocked_domains]}]
+   Default backend (NullWebSearcher) returns guidance to install a real provider.
+
+   The searcher also receives the caller's raw params under opts :params
+   (without :command), so a searcher with several providers can hand each
+   its own params (categories, time_range, region, ...) without this port
+   knowing them. The answer renders the searcher's whole :ok map, so any
+   extra keys it carries (per-result :providers, :answered, :failed) reach
+   the caller."
+  [{:keys [query max_results allowed_domains blocked_domains] :as params}]
   (cond
     (or (not (string? query)) (str/blank? query))
     {:content [{:type "text" :text "query is required"}] :isError true}
 
     :else
-    (let [opts   (cond-> {}
+    (let [opts   (cond-> {:params (dissoc params :command "command")}
                    (integer? max_results)        (assoc :max-results max_results)
                    (sequential? allowed_domains) (assoc :allowed-domains allowed_domains)
                    (sequential? blocked_domains) (assoc :blocked-domains blocked_domains))
