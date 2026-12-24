@@ -10,14 +10,14 @@
         ;; babashka/fs — glob and filesystem utilities
         babashka/fs {:mvn/version "0.5.34"}
         ;; modex-bb — MCP server framework
-        io.github.hive-agi/modex-bb {:git/tag "v0.2.1"
-                                     :git/sha "c003655bb3dd9a330c2c29bceea311a4fb22b009"}
+        io.github.hive-agi/modex-bb {:git/tag "v0.2.4"
+                                     :git/sha "dac4f965fc59f3ac9aa37ec3a188a508ea4895e3"}
         ;; hive-dsl — Result ADT (also used by tools.clj handlers)
-        io.github.hive-agi/hive-dsl {:mvn/version "0.6.2"}
+        io.github.hive-agi/hive-dsl {:mvn/version "0.8.4"}
         ;; hive-system — IPathQuery / IFilesystem protocols (DIP layer)
-        io.github.hive-agi/hive-system {:mvn/version "0.4.3"}
+        io.github.hive-agi/hive-system {:mvn/version "0.4.7"}
         ;; hive-weave — bounded execution primitives
-        io.github.hive-agi/hive-weave {:mvn/version "0.4.7"}}
+        io.github.hive-agi/hive-weave {:mvn/version "0.4.10"}}
  :tasks
  {server {:doc "Start the basic-tools MCP server (babashka)"
           :task (exec 'basic-tools-mcp.server/-main)}
