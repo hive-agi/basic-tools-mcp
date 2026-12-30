@@ -106,5 +106,8 @@ Examples:
                               :include     {:type "string"
                                             :description "File pattern to include (e.g. *.clj)"}
                               :max_results {:type "integer"
-                                            :description "Max results (default: 100)"}}
+                                            :description "Max results (default: 100)"}
+                              :show        {:type "string"
+                                            :enum ["line" "match" "location"]
+                                            :description "What a hit prints: line (default) the whole line, match only the matched text, location only file and line number. Use match or location when a line may hold a secret."}}
                  :required   ["pattern"]}})
