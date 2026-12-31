@@ -98,6 +98,33 @@
                 {:pattern "missing" :path "/virtual"})]
     (is (= "No matches found" (:ok result)))))
 
+(deftest grep-can-keep-the-line-out-of-the-answer
+  (let [grep (fn [show stdout]
+               (let [calls (atom [])]
+                 [(search/grep-files
+                   {:shell (stub-shell calls (r/ok {:exit 0 :stdout stdout :stderr ""}))}
+                   {:pattern "login" :path "/virtual" :show show :max_results 2})
+                  (:command (first @calls))]))]
+    (testing "location: file and line number, one row per line of the file"
+      (let [[res command] (grep "location" "a:b.clj:1:\na:b.clj:1:\nc.clj:2:\nd.clj:3:\n")]
+        (is (= "a:b.clj:1\nc.clj:2" (:ok res)))
+        (is (= ["rg" "--line-number" "--no-heading" "--with-filename" "--only-matching"
+                "--replace" "" "login" "/virtual"]
+               command))))
+    (testing "match: only the matched text"
+      (let [[res command] (grep "match" "a.clj:1:login\n")]
+        (is (= "a.clj:1:login" (:ok res)))
+        (is (= ["rg" "--line-number" "--no-heading" "--with-filename" "--only-matching"
+                "login" "/virtual"]
+               command))))
+    (testing "an unknown value runs nothing: whole lines are never the fallback"
+      (let [[res command] (grep "locations" "a.clj:1:login=x password=y\n")]
+        (is (r/err? res))
+        (is (str/includes? (:message res) "location"))
+        (is (nil? command))))
+    (testing "blank is the default"
+      (is (= "a.clj:1:login x" (:ok (first (grep "" "a.clj:1:login x\n"))))))))
+
 (deftest default-runtime-composes-foundation-capabilities
   (let [rt (runtime/make-runtime {:cwd "/workspace"})]
     (is (satisfies? system/IPathQuery (:path-query rt)))
