@@ -64,12 +64,13 @@ Examples:
 Examples:
 - grep(pattern: \"defn.*foo\")
 - grep(pattern: \"TODO\", path: \"src/\", include: \"*.clj\")"
-         [{:keys [pattern path include max_results]
-           :type {:pattern :string :path :string :include :string :max_results :number}
+         [{:keys [pattern path include max_results show]
+           :type {:pattern :string :path :string :include :string :max_results :number :show :string}
            :doc  {:pattern "Regex pattern to search"
                   :path "Directory to search (default: cwd)"
                   :include "File pattern to include (e.g. *.clj)"
-                  :max_results "Max results (default: 100)"}}]
-         (let [result (fc/grep-files {:pattern pattern :path path
+                  :max_results "Max results (default: 100)"
+                  :show "What a hit prints: line (default) the whole line, match only the matched text, location only file and line number"}}]
+         (let [result (fc/grep-files {:pattern pattern :path path :show show
                                       :include include :max_results max_results})]
-           [(:ok result)]))))
+           [(or (:ok result) (:message result))]))))

@@ -101,33 +101,62 @@
                      (truncation-notice (str/join "\n" (sort matches)) truncated?)
                      "No matches found")))))))))
 
+(def grep-shows
+  "What a grep hit prints, as extra ripgrep flags:
+     line      file, line number and the whole line (the default)
+     match     file, line number and only the text the pattern matched
+     location  file and line number, no text of the file
+   `match` and `location` are for a search whose lines may hold a secret."
+  {"line"     []
+   "match"    ["--with-filename" "--only-matching"]
+   "location" ["--with-filename" "--only-matching" "--replace" ""]})
+
+(defn- location-of
+  "`file:line` of a `file:line:` row, which is what ripgrep prints for a match
+   replaced by nothing."
+  [row]
+  (cond-> row (str/ends-with? row ":") (subs 0 (dec (count row)))))
+
 (defn grep-files
-  "Search through injected hive-system IShell with a hard deadline."
+  "Search through injected hive-system IShell with a hard deadline.
+
+   `show` picks what a hit prints (`grep-shows`). A value it does not know is
+   an error: falling back to whole lines would print what the caller asked to
+   keep out."
   ([params]
    (grep-files (runtime/default-runtime) params))
-  ([{:keys [shell]} {:keys [pattern path include max_results _caller_cwd]}]
-   (let [root   (fp/resolve-path (or path ".") _caller_cwd)
-         limit  (or max_results 100)
-         args   (cond-> ["rg" "--line-number" "--no-heading"]
-                  include (into ["--glob" include])
-                  :always (into [pattern root]))
-         result (system/shell-exec! shell args {:timeout-ms 10000})]
-     (if (r/err? result)
+  ([{:keys [shell]} {:keys [pattern path include max_results show _caller_cwd]}]
+   (let [root  (fp/resolve-path (or path ".") _caller_cwd)
+         limit (or max_results 100)
+         mode  (or (not-empty show) "line")
+         flags (get grep-shows mode)]
+     (if-not flags
        (r/err :io/read-failure
-              {:message "ripgrep failed or timed out"
-               :path root
-               :cause (:error result)})
-       (let [{:keys [exit stdout stderr]} (:ok result)
-             lines (when (seq stdout)
-                     (take limit (str/split-lines stdout)))]
-         (cond
-           (or (zero? exit) (= 1 exit))
-           (r/ok (if (seq lines)
-                   (str/join "\n" lines)
-                   "No matches found"))
-
-           :else
+              {:message (str "grep: unknown show " (pr-str show) "; one of "
+                             (str/join ", " (sort (keys grep-shows))))
+               :path root})
+       (let [args   (cond-> (into ["rg" "--line-number" "--no-heading"] flags)
+                      include (into ["--glob" include])
+                      :always (into [pattern root]))
+             result (system/shell-exec! shell args {:timeout-ms 10000})]
+         (if (r/err? result)
            (r/err :io/read-failure
-                  {:message (or (not-empty stderr) "ripgrep failed")
+                  {:message "ripgrep failed or timed out"
                    :path root
-                   :exit exit})))))))
+                   :cause (:error result)})
+           (let [{:keys [exit stdout stderr]} (:ok result)
+                 lines (when (seq stdout)
+                         (cond->> (str/split-lines stdout)
+                           (= "location" mode) (into [] (comp (map location-of) (distinct)))
+                           :always (take limit)))]
+             (cond
+               (or (zero? exit) (= 1 exit))
+               (r/ok (if (seq lines)
+                       (str/join "\n" lines)
+                       "No matches found"))
+
+               :else
+               (r/err :io/read-failure
+                      {:message (or (not-empty stderr) "ripgrep failed")
+                       :path root
+                       :exit exit})))))))))
